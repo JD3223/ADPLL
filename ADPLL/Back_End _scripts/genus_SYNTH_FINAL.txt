@@ -1,0 +1,67 @@
+ # Setup variables
+ set TOP_MODULE "adpll"
+  set LIB_DIR "/home/jaydeep.internee24/ADPLL/sky130_scl_9T_0.0.5/lib/"
+  set LEF_DIR "/home/jaydeep.internee24/ADPLL/sky130_scl_9T_0.0.5/lef/"
+  set LEF_FILES [list 
+  set HDL_DIR "/home/jaydeep.internee24/ADPLL/ADPLL/"
+      set HDL_FILES [list \
+     "$HDL_DIR/tri_inverter.v" \
+     "$HDL_DIR/ring_oscillator.v" \
+     "$HDL_DIR/recursive_filter.v" \
+     "$HDL_DIR/phase_error_counter.v" \
+     "$HDL_DIR/nco_top.v" \
+     "$HDL_DIR/nco.v" \
+     "$HDL_DIR/div.v" \
+     "$HDL_DIR/dff.v" \
+     "$HDL_DIR/decoder.v" \
+     "$HDL_DIR/counter_adder.v" \
+     "$HDL_DIR/adpll.v" \
+     "$HDL_DIR/counter.v" \
+     "$HDL_DIR/phase_detector.v" \
+ ]
+  set SDC_FILE "/home/jaydeep.internee24/ADPLL/synth.sdc"
+
+ set SYNTH_OUT_DIR "/home/jaydeep.internee24/ADPLL/"
+  file mkdir $SYNTH_OUT_DIR
+  # Set hierarchy preservation options before reading libraries
+  set_db syn_global_effort medium
+  set_db syn_map_effort medium
+  set_db syn_opt_effort medium
+  # Read libraries
+  set LIB_FILES [list \
+     "$LIB_DIR/sky130_tt_1.8_25_nldm.lib" \
+     "$LIB_DIR/sky130_ss_1.62_125_nldm.lib" \
+     "$LIB_DIR/sky130_ff_1.98_0_nldm.lib" \
+ ]
+  foreach lib $LIB_FILES {
+     read_lib $lib
+ }
+
+  # Read physical and HDL files
+  read_physical -lef [join $LEF_FILES " \\"]
+
+  read_hdl [join $HDL_FILES " \\"]
+(* keep = "true" *) (* dont_touch = "true" *) wire d_out;  // Prevent optimization
+  elaborate $TOP_MODULE
+  # Set don't touch on key hierarchical modules
+  set_dont_touch [get_cells -hierarchical {nco_top nco div phase_detector}]
+  # Read constraints
+  read_sdc $SDC_FILE
+  # Synthesis flow with hierarchy preservation
+  syn_generic
+  syn_map
+  syn_opt
+  # Write outputs with hierarchy preserved
+  set NETLIST_FILE "$SYNTH_OUT_DIR/synthesized_netlist.v"
+  write_netlist -language v2001 -hierarchical $TOP_MODULE > $NETLIST_FILE
+  # Generate reports
+  set TIMING_REPORT "$SYNTH_OUT_DIR/timing_report.rpt"
+  report_timing > $TIMING_REPORT
+  set AREA_REPORT "$SYNTH_OUT_DIR/area_report.rpt"
+  report_area  > $AREA_REPORT
+  set POWER_REPORT "$SYNTH_OUT_DIR/power_report.rpt"
+  report_power l > $POWER_REPORT
+  exit
+
+
+
